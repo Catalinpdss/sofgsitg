@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
@@ -63,11 +63,11 @@ function authRequired(req, res, next) {
   }
 }
 
-app.get('/health', (_req, res) => {
+function healthHandler(_req, res) {
   res.json({ ok: true, model: OPENROUTER_MODEL });
-});
+}
 
-app.post('/device/token', deviceTokenLimiter, (req, res) => {
+function deviceTokenHandler(req, res) {
   const bootstrap = req.header('X-App-Bootstrap') || '';
   if (!APP_BOOTSTRAP_KEY || bootstrap !== APP_BOOTSTRAP_KEY) {
     return res.status(401).json({ error: 'Invalid bootstrap key' });
@@ -85,9 +85,9 @@ app.post('/device/token', deviceTokenLimiter, (req, res) => {
 
   const token = issueDeviceToken(deviceId, installKey);
   return res.json({ token });
-});
+}
 
-app.post('/chat', chatLimiter, authRequired, async (req, res) => {
+async function chatHandler(req, res) {
   const text = String(req.body?.text || '').trim();
   const contextPrompt = String(req.body?.context_prompt || '').trim();
 
@@ -142,7 +142,19 @@ app.post('/chat', chatLimiter, authRequired, async (req, res) => {
   } catch (err) {
     return res.status(502).json({ error: 'OpenRouter request failed', details: String(err) });
   }
-});
+}
+
+app.get('/ping', (_req, res) => res.json({ ok: true, ts: Date.now() }));
+app.get('/api/ping', (_req, res) => res.json({ ok: true, ts: Date.now() }));
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
+
+app.post('/device/token', deviceTokenLimiter, deviceTokenHandler);
+app.post('/api/device/token', deviceTokenLimiter, deviceTokenHandler);
+
+app.post('/chat', chatLimiter, authRequired, chatHandler);
+app.post('/api/chat', chatLimiter, authRequired, chatHandler);
 
 app.listen(PORT, () => {
   console.log(`Backend running on port ${PORT}`);
